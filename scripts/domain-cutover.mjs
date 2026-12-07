@@ -18,9 +18,11 @@ export function plan(records,pages){
  const conflicts=relevant.filter(r=>!desired.some(d=>same(r,d)));
  // Do not add duplicate records, change proxy/TTL, or replace conflicting services.
  const missing=desired.filter(d=>!relevant.some(r=>same(r,d)));
- if(pages.build_type!=='workflow'||(pages.cname&&normalize(pages.cname)!==DOMAIN))throw Error('Unexpected Pages configuration; no changes permitted.');
- const digest=createHash('sha256').update(JSON.stringify({records:relevant.map(key).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),cname:pages.cname??null,missing})).digest('hex');
- return {digest,conflicts,missing,pagesChange:!pages.cname};
+ const blockers=[];
+ if(pages.build_type!=='workflow')blockers.push('Pages source is not workflow (or build_type is unavailable).');
+ if(pages.cname&&normalize(pages.cname)!==DOMAIN)blockers.push('Pages has a different custom domain.');
+ const digest=createHash('sha256').update(JSON.stringify({records:relevant.map(key).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))),cname:pages.cname??null,buildType:pages.build_type??null,missing})).digest('hex');
+ return {digest,conflicts,missing,blockers,pagesChange:!pages.cname};
 }
 function run(cmd,args,{json=true}={}){
  const r=spawnSync(cmd,args,{encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024});
@@ -57,12 +59,13 @@ async function main(){
  const records=list(),currentPages=pages(),p=plan(records,currentPages);
  if(mode==='Audit'){
   await jsonFile('audit.json',{zone,records,pages:currentPages,plan:p,at:new Date().toISOString()});
-  console.log(JSON.stringify({mode,planDigest:p.digest,conflicts:p.conflicts.map(r=>({type:r.type,name:r.name,id:r.id})),missing:p.missing,pagesChange:p.pagesChange},null,2));
+  console.log(JSON.stringify({mode,planDigest:p.digest,pages:{buildType:currentPages.build_type??null,cname:currentPages.cname??null,source:currentPages.source??null,httpsEnforced:currentPages.https_enforced??null},blockers:p.blockers,conflicts:p.conflicts.map(r=>({type:r.type,name:r.name,id:r.id})),missing:p.missing,pagesChange:p.pagesChange},null,2));
   return;
  }
  if(mode==='Apply'){
   const audit=await read('audit.json'),approve=flags[flags.indexOf('--approve')+1];
   if(!flags.includes('--approve')||approve!==audit.plan.digest||approve!==p.digest||audit.zone!==zone)throw Error('Plan changed or not approved; run Audit again');
+  if(p.blockers.length)throw Error('Pages configuration blocks Apply; review audit.json');
   if(p.conflicts.length)throw Error('Existing DNS conflicts; resolve manually, then audit again');
   if(!flags.includes('--ownership-verified'))throw Error('Verify the apex in GitHub account Pages settings first');
   // Do not bypass the reviewed release gate or publish the legacy landing on the new host.
@@ -86,7 +89,7 @@ async function main(){
   // Check each operation against live state; no force, no update, no unrelated deletes.
   for(const d of p.missing){
    const fresh=plan(list(),pages());
-   if(fresh.conflicts.length||!fresh.missing.some(x=>same(x,d)))throw Error('DNS changed during apply; inspect journal');
+   if(fresh.blockers.length||fresh.conflicts.length||!fresh.missing.some(x=>same(x,d)))throw Error('DNS changed during apply; inspect journal');
    journal.pending={action:'create',record:d};await jsonFile('journal.json',journal);
    const r=cf(['dns','records','create','--zone',zone,'--body',JSON.stringify(d)]);
    if(!r.id||!same(r,d))throw Error('Unexpected create response; inspect pending journal');
@@ -95,6 +98,7 @@ async function main(){
   console.log('DNS/Pages changes applied. Verify DNS health and TLS; indexing and workflow variables were not changed.');
   return;
  }
+ if(p.blockers.length)throw Error('Pages configuration blocks rollback; review manually');
  if(!flags.includes('--confirm-rollback'))throw Error('Explicit rollback confirmation required');
  const j=await read('journal.json');
  if(j.zone!==zone||j.domain!==DOMAIN||j.pending)throw Error('Journal mismatch or uncertain operation; inspect manually');
