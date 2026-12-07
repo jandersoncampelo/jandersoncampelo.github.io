@@ -21,7 +21,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title} | Janderson Campelo</title>
   <meta name="description" content={description} />
-  <meta name="robots" content={indexed && Astro.url.pathname!=='/404.html'?'index, follow':'noindex, nofollow'} />
+  <meta name="robots" content={indexed && !/^\/404(?:\.html|\/)?$/.test(Astro.url.pathname)?'index, follow':'noindex, nofollow'} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
