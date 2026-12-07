@@ -47,3 +47,24 @@ test('keyboard skip link', async ({page}) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#main$/);
 });
+
+test('editorial routes and syndication isolation', async ({page,request})=>{
+  if(process.env.PUBLIC_PORTFOLIO_FIXTURES==='true'){
+    await page.goto('/writing/legacy-modernization/');
+    await expect(page.getByRole('heading',{level:1})).toHaveText('Example: legacy modernization');
+    await expect(page.getByRole('navigation',{name:'Table of contents'}).getByRole('link',{name:'Trade-offs'})).toBeVisible();
+    await expect(page.locator('pre[data-language="ts"]')).toBeVisible();
+    await expect(page.locator('figure.diagram svg')).toBeVisible({timeout:20000});
+    await page.getByRole('link',{name:'project',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1})).toHaveText('Example: migration lab');
+    await page.goto('/writing/technical-decision/');
+    await expect(page.locator('html')).toHaveAttribute('lang','pt');
+  }else{
+    expect((await request.get('/writing/legacy-modernization/')).status()).toBe(404);
+  }
+  for(const route of ['/rss.xml','/sitemap.xml']){
+    const result=await request.get(route);
+    expect(result.ok()).toBe(true);
+    expect(await result.text()).not.toContain('legacy-modernization');
+  }
+});
