@@ -77,7 +77,7 @@ function checkAsset(bytes,ext){
   if(ext==='pdf')return sig.toString('ascii',0,5)==='%PDF-';
   return false;
 }
-export async function exportEditorial({source,output,fixture=false}){
+export async function exportEditorial({source,output,fixture=false,gardenRoutes=[]}){
   // Only caller-controlled dedicated staging directory; never point this at a vault.
   if(source){
     const sourceRoot=path.resolve(source), out=path.resolve(output);
@@ -86,7 +86,8 @@ export async function exportEditorial({source,output,fixture=false}){
   await fs.rm(output,{recursive:true,force:true});
   const stage=await fs.mkdtemp(path.join(path.dirname(output),'.editorial-stage-'));
   try{
-    const entries=[], assets=new Map(), routes=new Set(['/','/writing/','/projects/','/about/']);
+    if(!Array.isArray(gardenRoutes)||gardenRoutes.some(r=>typeof r!=='string'||!/^\/vault\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]*$/.test(r)))fail('Invalid garden manifest');
+    const entries=[], assets=new Map(), routes=new Set(['/','/writing/','/projects/','/about/',...gardenRoutes]);
     if(source){
       const root=path.resolve(source);
       if(await fs.realpath(root)!==root)fail('Unsafe source root');

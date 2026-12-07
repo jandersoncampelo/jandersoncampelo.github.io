@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { exportEditorial } from '../portfolio/src/lib/export-editorial.mjs';
 const args=process.argv.slice(2);
@@ -10,5 +10,6 @@ if(fixture&&process.env.PORTFOLIO_VAULT_SOURCE){console.error('Fixture and sourc
 try{
   // Astro's persistent content store can retain deleted entries when a glob becomes empty.
   for(const target of ['../portfolio/node_modules/.astro/','../portfolio/.astro/','../portfolio/dist/']) await rm(fileURLToPath(new URL(target,import.meta.url)),{recursive:true,force:true});
-  const counts=await exportEditorial({source,fixture,output:fileURLToPath(new URL('../portfolio/generated/',import.meta.url))});console.log('Editorial export complete:',counts);}
+  const gardenRoutes=process.env.PORTFOLIO_GARDEN_MANIFEST?JSON.parse(await readFile(process.env.PORTFOLIO_GARDEN_MANIFEST,'utf8')):[];
+  const counts=await exportEditorial({source,fixture,gardenRoutes,output:fileURLToPath(new URL('../portfolio/generated/',import.meta.url))});console.log('Editorial export complete:',counts);}
 catch{console.error('Editorial export failed; public staging was not produced. Review source metadata, references and assets locally.');process.exitCode=1;}

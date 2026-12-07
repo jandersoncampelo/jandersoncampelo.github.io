@@ -1,0 +1,47 @@
+name: Validate integrated portfolio (synthetic only)
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci
+        working-directory: portfolio
+      - run: node --test tests/*.test.mjs
+        working-directory: portfolio
+      - name: Stage synthetic garden
+        run: node scripts/stage-garden.mjs tests/fixtures/garden "$RUNNER_TEMP/garden"
+      - name: Fetch pinned Quartz
+        run: |
+          git init "$RUNNER_TEMP/quartz"
+          git -C "$RUNNER_TEMP/quartz" remote add origin https://github.com/jackyzha0/quartz.git
+          git -C "$RUNNER_TEMP/quartz" fetch --depth 1 origin 2a5e3ae57452fefea3ee6cb0a49b558855cfb181
+          git -C "$RUNNER_TEMP/quartz" checkout --detach FETCH_HEAD
+          cp quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
+          cd "$RUNNER_TEMP/quartz"
+          npm ci
+          npm install @quartz-themes/sanctum
+          npm run install-plugins
+          test -f .quartz/plugins/index.ts
+          rm -rf content
+          cp -R "$RUNNER_TEMP/garden" content
+          npx quartz build --output "$RUNNER_TEMP/quartz-output"
+      - name: Verify rendered garden routes
+        run: node scripts/garden-manifest.mjs "$RUNNER_TEMP/garden" "$RUNNER_TEMP/quartz-output" "$RUNNER_TEMP/garden-routes.json"
+      - name: Build Astro with synthetic fixtures
+        working-directory: portfolio
+        env:
+          PUBLIC_PORTFOLIO_FIXTURES: 'true'
+          PORTFOLIO_GARDEN_MANIFEST: ${{ runner.temp }}/garden-routes.json
+        run: npm run build
+      - name: Compose and verify without deployment
+        run: node scripts/verify-artifact.mjs portfolio/dist "$RUNNER_TEMP/quartz-output" "$RUNNER_TEMP/integrated"
