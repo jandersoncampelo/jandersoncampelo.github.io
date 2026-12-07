@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {plan} from '../../scripts/domain-cutover.mjs';
+const pages={build_type:'workflow',cname:null};
+const domain='jandersoncampelo.dev';
+test('empty DNS plan creates 9 DNS-only records and Pages mapping',()=>{const p=plan([],pages);assert.equal(p.missing.length,9);assert.equal(p.conflicts.length,0);assert.ok(p.missing.every(r=>r.proxied===false));assert.equal(p.pagesChange,true);});
+test('existing matching records and unrelated services preserved',()=>{const p=plan([],pages);const records=p.missing.map((r,i)=>({...r,id:String(i)}));records.push({id:'mail',type:'MX',name:domain,content:'mail.example.com'},{id:'tunnel',type:'CNAME',name:'hestia.'+domain,content:'tunnel.example.com'});const next=plan(records,{...pages,cname:domain});assert.deepEqual(next.missing,[]);assert.deepEqual(next.conflicts,[]);assert.equal(next.pagesChange,false);});
+test('conflicting apex and www protected',()=>{const p=plan([{id:'a',type:'A',name:domain,content:'192.0.2.1',proxied:true},{id:'b',type:'CNAME',name:'www.'+domain,content:'other.example.com',proxied:false}],pages);assert.equal(p.conflicts.length,2);});
+test('unexpected Pages source or domain rejected',()=>{assert.throws(()=>plan([],{build_type:'legacy'}));assert.throws(()=>plan([],{...pages,cname:'other.example.com'}));});
+test('plan digest changes when target state changes but not record order',()=>{const [a,b]=plan([],pages).missing.map((r,i)=>({...r,id:String(i)}));assert.equal(plan([a,b],pages).digest,plan([b,a],pages).digest);assert.notEqual(plan([a],pages).digest,plan([a,b],pages).digest);});
