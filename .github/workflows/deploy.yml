@@ -24,6 +24,7 @@ env:
 
 jobs:
   build-and-deploy:
+    if: vars.PORTFOLIO_LAUNCH_ENABLED != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -111,3 +112,103 @@ jobs:
           path: dist-public
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
+
+  # Candidate pipeline: disabled until owner-approved cutover. Same workflow
+  # concurrency group prevents a legacy deploy racing an integrated deploy.
+  build-integrated:
+    if: vars.PORTFOLIO_LAUNCH_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Check reviewed release policy
+        id: policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(node scripts/check-launch-policy.mjs)
+          echo "vault_sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Checkout reviewed Vault commit
+        uses: actions/checkout@v4
+        with:
+          repository: jandersoncampelo/the-vault
+          ref: ${{ steps.policy.outputs.vault_sha }}
+          token: ${{ secrets.VAULT_REPO_PAT }}
+          path: .private-vault
+          persist-credentials: false
+      - name: Install portfolio dependencies and test
+        working-directory: portfolio
+        run: |
+          npm ci
+          node --test tests/*.test.mjs
+      - name: Verify Quartz publication guard
+        run: node scripts/check-quartz-gate.mjs
+      - name: Stage approved garden
+        run: node scripts/stage-garden.mjs .private-vault "$RUNNER_TEMP/garden" >/dev/null 2>&1 || { echo "Garden staging blocked; review locally."; exit 1; }
+      - name: Build pinned Quartz
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/quartz"
+          git -C "$RUNNER_TEMP/quartz" remote add origin https://github.com/jackyzha0/quartz.git
+          git -C "$RUNNER_TEMP/quartz" fetch --depth 1 origin "$QUARTZ_REF"
+          git -C "$RUNNER_TEMP/quartz" checkout --detach FETCH_HEAD
+          cp quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
+          cd "$RUNNER_TEMP/quartz"
+          npm ci
+          npm install @quartz-themes/sanctum
+          npm run install-plugins
+          test -f .quartz/plugins/index.ts
+          rm -rf content
+          cp -R "$RUNNER_TEMP/garden" content
+          npx quartz build --output "$RUNNER_TEMP/quartz-output"
+      - name: Verify compatibility with approved garden routes
+        run: |
+          node scripts/garden-manifest.mjs "$RUNNER_TEMP/garden" "$RUNNER_TEMP/quartz-output" "$RUNNER_TEMP/garden-routes.json"
+          node scripts/check-launch-policy.mjs "$RUNNER_TEMP/garden-routes.json"
+      - name: Build Astro from reviewed editorial subset
+        working-directory: portfolio
+        env:
+          PORTFOLIO_VAULT_SOURCE: ${{ github.workspace }}/.private-vault
+          PORTFOLIO_GARDEN_MANIFEST: ${{ runner.temp }}/garden-routes.json
+        run: npm run build
+      - name: Remove private source
+        if: always()
+        run: rm -rf -- "$GITHUB_WORKSPACE/.private-vault"
+      - name: Compose and verify public artifact
+        run: node scripts/verify-artifact.mjs portfolio/dist "$RUNNER_TEMP/quartz-output" dist-public
+      - name: Upload only verified public output
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-public
+
+  deploy-integrated:
+    if: vars.PORTFOLIO_LAUNCH_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    needs: build-integrated
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Deploy verified artifact
+        id: pages
+        uses: actions/deploy-pages@v4
+      - name: Smoke test public endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          for route in / /writing/ /projects/ /about/ /vault/ /rss.xml /sitemap.xml; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 "https://jandersoncampelo.github.io$route" >/dev/null
+          done
