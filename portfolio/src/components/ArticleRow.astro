@@ -1,5 +1,8 @@
 ---
-interface Props { article: { kind:string; title:string; description:string }; }
+import type { CollectionEntry } from 'astro:content';
+import { label } from '../lib/editorial';
+interface Props { article: CollectionEntry<'articles'>; }
 const { article } = Astro.props;
+const d=article.data;
 ---
-<article class="article-row"><p class="eyebrow">{article.kind}</p><h3>{article.title}</h3><p>{article.description}</p></article>
+<article class="article-row"><p class="eyebrow">{label(d.format)} · {d.language.toUpperCase()} · {d.readingMinutes} min read</p><h3><a href={'/writing/'+article.id+'/'}>{d.title}</a></h3><p>{d.description}</p><time datetime={d.publishedAt}>{d.publishedAt}</time><ul class="tags" aria-label="Topics">{d.topics.map(t=><li>{label(t)}</li>)}</ul></article>

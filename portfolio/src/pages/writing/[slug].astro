@@ -1,0 +1,18 @@
+---
+import { getCollection, render } from 'astro:content';
+import Editorial from '../../layouts/Editorial.astro';
+import { label } from '../../lib/editorial';
+export async function getStaticPaths(){return (await getCollection('articles')).map(entry=>({params:{slug:entry.id},props:{entry}}));}
+const {entry}=Astro.props;
+const d=entry.data;
+const {Content,headings}=await render(entry);
+const projects=(await getCollection('projects')).filter(p=>d.projectSlugs.includes(p.id));
+const related=(await getCollection('articles')).filter(a=>d.relatedArticleSlugs.includes(a.id)&&a.id!==entry.id);
+---
+<Editorial title={d.title} description={d.description} language={d.language} kind={label(d.format)+' · '+d.topics.map(label).join(' / ')} back="/writing/" {headings} cover={d.cover} metadata={'Janderson Campelo · '+d.publishedAt+(d.updatedAt?' · Updated '+d.updatedAt:'')+' · '+d.readingMinutes+' min read · '+d.language.toUpperCase()}>
+  <Content />
+  <section slot="related" class="section">
+    {projects.length>0&&<><h2>Related projects</h2><ul>{projects.map(p=><li><a href={'/projects/'+p.id+'/'}>{p.data.title}</a></li>)}</ul></>}
+    {related.length>0&&<><h2>Related articles</h2><ul>{related.map(a=><li><a href={'/writing/'+a.id+'/'}>{a.data.title}</a></li>)}</ul></>}
+  </section>
+</Editorial>

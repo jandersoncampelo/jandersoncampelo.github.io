@@ -1,0 +1,25 @@
+---
+import type { MarkdownHeading } from 'astro';
+interface Props { headings: MarkdownHeading[]; }
+const { headings }=Astro.props;
+---
+{headings.length>0 && <nav class="toc" aria-label="Table of contents"><h2>Contents</h2><ul>{headings.filter(h=>h.depth>=2&&h.depth<=3).map(h=><li class:list={[h.depth===3&&'subheading']}><a href={'#'+h.slug}>{h.text}</a></li>)}</ul></nav>}
+<div class="article-body"><slot /></div>
+<script>
+  // Lazy-load the renderer only when a Mermaid block exists. Keep the source as an accessible fallback.
+  const blocks=document.querySelectorAll('pre[data-language="mermaid"], pre:has(code.language-mermaid)');
+  if(blocks.length){
+    const [{default:mermaid},{default:DOMPurify}]=await Promise.all([import('mermaid'),import('dompurify')]);
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral',flowchart:{htmlLabels:false},maxTextSize:12000,maxEdges:100});
+    for(const [i,pre] of [...blocks].entries()){
+      const code=pre.textContent??'';
+      try {
+        const {svg}=await mermaid.render('editorial-diagram-'+i,code);
+        const wrapper=document.createElement('figure');wrapper.className='diagram';
+        wrapper.innerHTML=DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['foreignObject','a','script'],FORBID_ATTR:['href','xlink:href']});
+        const caption=document.createElement('figcaption');caption.textContent='Architecture diagram (source below).';wrapper.append(caption);
+        pre.before(wrapper);
+      } catch { /* source remains visible */ }
+    }
+  }
+</script>

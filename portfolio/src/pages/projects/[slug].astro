@@ -1,0 +1,18 @@
+---
+import { getCollection, render } from 'astro:content';
+import Editorial from '../../layouts/Editorial.astro';
+import { label } from '../../lib/editorial';
+export async function getStaticPaths(){return (await getCollection('projects')).map(entry=>({params:{slug:entry.id},props:{entry}}));}
+const {entry}=Astro.props;
+const d=entry.data;
+const {Content,headings}=await render(entry);
+const related=(await getCollection('articles')).filter(a=>d.relatedArticleSlugs.includes(a.id)||a.data.projectSlugs.includes(entry.id));
+---
+<Editorial title={d.title} description={d.description} language={d.language} kind={label(d.category)+' · '+label(d.status)} back="/projects/" {headings} cover={d.cover} metadata={d.technologies.join(' · ')}>
+  <Content />
+  <section slot="related" class="section">
+    {d.repository&&<p><a href={d.repository}>View repository ↗</a></p>}
+    {d.demo&&<p><a href={d.demo}>View demo ↗</a></p>}
+    {related.length>0&&<><h2>Related articles</h2><ul>{related.map(a=><li><a href={'/writing/'+a.id+'/'}>{a.data.title}</a></li>)}</ul></>}
+  </section>
+</Editorial>

@@ -1,0 +1,17 @@
+---
+import Base from './Base.astro';
+import EditorialBody from '../components/EditorialBody.astro';
+import { label, previewEnabled } from '../lib/editorial';
+import type { MarkdownHeading } from 'astro';
+interface Props { title:string; description:string; language:'en'|'pt'; kind:string; back:string; headings:MarkdownHeading[]; cover?:string; metadata?:string; }
+const {title,description,language,kind,back,headings,cover,metadata}=Astro.props;
+---
+<Base title={title} description={description} language={language} image={cover}>
+  <article class="editorial-detail">
+    <a href={back}>← Back to {back==='/writing/'?'Writing':'Projects'}</a>
+    {previewEnabled&&<p class="fixture-notice">Design preview — synthetic content only.</p>}
+    <header class="page-intro"><p class="eyebrow">{kind}</p><h1>{title}</h1><p>{description}</p>{metadata&&<p class="metadata">{metadata}</p>}{cover&&<img class="cover" src={cover} alt={title+' — cover'} />}</header>
+    <EditorialBody {headings}><slot /></EditorialBody>
+    <slot name="related" />
+  </article>
+</Base>
