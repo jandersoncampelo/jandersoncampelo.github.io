@@ -1,0 +1,14 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { label } from '../lib/editorial';
+interface Props { project: CollectionEntry<'projects'>; }
+const { project } = Astro.props;
+const d=project.data;
+---
+<article class="project-card">
+  <p class="eyebrow">{label(d.category)}</p>
+  <h3><a href={'/projects/'+project.id+'/'}>{d.title}</a></h3>
+  <p>{d.description}</p>
+  <ul class="tags" aria-label="Technologies">{d.technologies.map(tag => <li>{tag}</li>)}</ul>
+  <p class="status">{label(d.status)}</p>
+</article>

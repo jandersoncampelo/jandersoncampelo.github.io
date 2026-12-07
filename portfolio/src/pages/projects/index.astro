@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import { getEditorial, previewEnabled } from '../../lib/editorial';
+const { articles, projects }=await getEditorial();
+---
+<Base title="Projects" description="Selected engineering work and independent projects."><section class="page-intro"><p class="eyebrow">Selected engineering work</p><h1>Projects<span class="accent">.</span></h1><p>Professional experience, independent products and open-source explorations.</p></section>
+{previewEnabled && <p class="fixture-notice">Design preview — synthetic content only.</p>}
+{projects.length ? <div class="project-grid">{projects.map(project => <ProjectCard {project} />)}</div> : <EmptyState message="No approved project case studies have been published yet." />}</Base>

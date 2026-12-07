@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import ArticleRow from '../../components/ArticleRow.astro';
+import { getEditorial, previewEnabled } from '../../lib/editorial';
+const { articles, projects }=await getEditorial();
+---
+<Base title="Writing" description="Technical writing on software engineering and architecture."><section class="page-intro"><p class="eyebrow">Ideas worth exploring</p><h1>Writing<span class="accent">.</span></h1><p>Software engineering, architecture, applied AI and the trade-offs behind building systems.</p></section>
+{previewEnabled && <p class="fixture-notice">Design preview — synthetic content only.</p>}
+{articles.length ? articles.map(article => <ArticleRow {article} />) : <EmptyState message="No approved articles have been published yet." />}</Base>

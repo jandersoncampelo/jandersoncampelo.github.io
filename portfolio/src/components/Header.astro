@@ -1,0 +1,28 @@
+---
+const links = [['Writing','/writing/'],['Projects','/projects/'],['Vault','https://jandersoncampelo.github.io/vault/'],['About','/about/']];
+---
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="Janderson Campelo — home">JC<span>.</span></a>
+    <nav aria-label="Main navigation">
+      {links.map(([label, href]) => <a href={href} aria-current={Astro.url.pathname===href?'page':undefined}>{label}</a>)}
+    </nav>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Light theme" aria-pressed="false" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
+    </button>
+  </div>
+</header>
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#theme-toggle');
+  if (button) {
+    const sync = () => button.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'light'));
+    sync();
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('jc-theme', theme); } catch {}
+      sync();
+    });
+  }
+</script>
