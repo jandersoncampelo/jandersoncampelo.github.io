@@ -1,0 +1,5 @@
+---
+interface Props { article: { kind:string; title:string; description:string }; }
+const { article } = Astro.props;
+---
+<article class="article-row"><p class="eyebrow">{article.kind}</p><h3>{article.title}</h3><p>{article.description}</p></article>

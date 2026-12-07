@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import ArticleRow from '../components/ArticleRow.astro';
+import EmptyState from '../components/EmptyState.astro';
+import { projects, articles, previewEnabled } from '../data/preview';
+---
+<Base title="Engineering Portfolio" description="Technical writing, software architecture and independent engineering work.">
+  {previewEnabled && <p class="fixture-notice" role="note">Design preview — synthetic content, not published work.</p>}
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Software engineering / Architecture / Applied AI</p>
+    <h1 id="hero-title">Janderson Campelo<span class="accent">.</span></h1>
+    <p class="hero-subtitle">Senior Software Engineer &amp; Technical Leader.</p>
+    <p class="hero-description">I design and build software systems, explore the intersection of engineering and AI, and share the decisions behind my work.</p>
+    <div class="actions"><a class="button primary" href="/projects/">Explore my work <span aria-hidden="true">↗</span></a><a class="button secondary" href="/about/">About me</a></div>
+  </section>
+  <section class="section" aria-labelledby="work"><div class="section-head"><h2 id="work">Selected work</h2><a href="/projects/">All projects →</a></div>
+    {projects.length ? <div class="project-grid">{projects.map(project => <ProjectCard {project} />)}</div> : <EmptyState message="Project case studies will appear here once they are ready for publication." />}
+  </section>
+  <section class="section" aria-labelledby="writing"><div class="section-head"><h2 id="writing">Latest writing</h2><a href="/writing/">All articles →</a></div>
+    {articles.length ? articles.map(article => <ArticleRow {article} />) : <EmptyState message="Technical articles will appear here after editorial review." />}
+  </section>
+  <section class="section garden"><p class="eyebrow">Open notebook</p><h2>Digital Garden<span class="accent">.</span></h2><p>An evolving collection of technical notes, ideas and connections.</p><a href="https://jandersoncampelo.github.io/vault/">Explore the garden →</a></section>
+</Base>
