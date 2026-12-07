@@ -59,3 +59,10 @@ test('approved asset is content-addressed; symlink rejected',async t=>{
  await fs.unlink(asset);await fs.symlink(file,asset);
  await assert.rejects(exportEditorial(opts));
 });
+test('garden links require an explicit verified route list',async t=>{
+ const opts=await setup(t);
+ const file=path.join(opts.source,'editorial/articles/modernization.md');
+ await fs.appendFile(file,'\n[Garden note](/vault/public-note)\n');
+ await assert.rejects(exportEditorial(opts));
+ assert.equal((await exportEditorial({...opts,gardenRoutes:['/vault/public-note']})).articles,2);
+});
