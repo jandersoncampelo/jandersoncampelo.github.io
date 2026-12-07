@@ -116,6 +116,9 @@ jobs:
   # Candidate pipeline: disabled until owner-approved cutover. Same workflow
   # concurrency group prevents a legacy deploy racing an integrated deploy.
   build-integrated:
+    env:
+      PORTFOLIO_SITE_HOST: ${{ vars.PORTFOLIO_SITE_HOST || 'jandersoncampelo.github.io' }}
+      PORTFOLIO_INDEXING_ENABLED: ${{ vars.PORTFOLIO_INDEXING_ENABLED || 'false' }}
     if: vars.PORTFOLIO_LAUNCH_ENABLED == 'true' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -159,7 +162,7 @@ jobs:
           git -C "$RUNNER_TEMP/quartz" remote add origin https://github.com/jackyzha0/quartz.git
           git -C "$RUNNER_TEMP/quartz" fetch --depth 1 origin "$QUARTZ_REF"
           git -C "$RUNNER_TEMP/quartz" checkout --detach FETCH_HEAD
-          cp quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
+          node scripts/prepare-quartz-config.mjs quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
           cd "$RUNNER_TEMP/quartz"
           npm ci
           npm install @quartz-themes/sanctum
@@ -206,9 +209,11 @@ jobs:
         id: pages
         uses: actions/deploy-pages@v4
       - name: Smoke test public endpoints
+        env:
+          SITE_HOST: ${{ vars.PORTFOLIO_SITE_HOST || 'jandersoncampelo.github.io' }}
         shell: bash
         run: |
           set -euo pipefail
           for route in / /writing/ /projects/ /about/ /vault/ /rss.xml /sitemap.xml; do
-            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 "https://jandersoncampelo.github.io$route" >/dev/null
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 "https://$SITE_HOST$route" >/dev/null
           done

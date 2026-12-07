@@ -6,6 +6,12 @@ permissions:
   contents: read
 jobs:
   validate:
+    strategy:
+      matrix:
+        host: [jandersoncampelo.github.io, jandersoncampelo.dev]
+    env:
+      PORTFOLIO_SITE_HOST: ${{ matrix.host }}
+      PORTFOLIO_INDEXING_ENABLED: 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +32,7 @@ jobs:
           git -C "$RUNNER_TEMP/quartz" remote add origin https://github.com/jackyzha0/quartz.git
           git -C "$RUNNER_TEMP/quartz" fetch --depth 1 origin 2a5e3ae57452fefea3ee6cb0a49b558855cfb181
           git -C "$RUNNER_TEMP/quartz" checkout --detach FETCH_HEAD
-          cp quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
+          node scripts/prepare-quartz-config.mjs quartz.config.yaml "$RUNNER_TEMP/quartz/quartz.config.yaml"
           cd "$RUNNER_TEMP/quartz"
           npm ci
           npm install @quartz-themes/sanctum
@@ -45,3 +51,9 @@ jobs:
         run: npm run build
       - name: Compose and verify without deployment
         run: node scripts/verify-artifact.mjs portfolio/dist "$RUNNER_TEMP/quartz-output" "$RUNNER_TEMP/integrated"
+      - name: Check canonical host and fixture indexing guard
+        run: |
+          grep -F "https://$PORTFOLIO_SITE_HOST/" portfolio/dist/sitemap.xml
+          grep -F "https://$PORTFOLIO_SITE_HOST/vault" "$RUNNER_TEMP/quartz-output/sitemap.xml"
+          grep -F 'noindex, nofollow' portfolio/dist/index.html >/dev/null
+          grep -F 'Disallow: /' portfolio/dist/robots.txt
