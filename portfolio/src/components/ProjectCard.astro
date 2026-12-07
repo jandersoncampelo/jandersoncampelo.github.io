@@ -1,0 +1,11 @@
+---
+interface Props { project: { kind:string; title:string; description:string; tags:string[]; status:string }; }
+const { project } = Astro.props;
+---
+<article class="project-card">
+  <p class="eyebrow">{project.kind}</p>
+  <h3>{project.title}</h3>
+  <p>{project.description}</p>
+  <ul class="tags" aria-label="Topics">{project.tags.map(tag => <li>{tag}</li>)}</ul>
+  <p class="status">{project.status}</p>
+</article>
