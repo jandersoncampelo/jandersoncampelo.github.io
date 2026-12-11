@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.5'
-      - name: Build portfolio without editorial content
+      - name: Build approved public editorial content
         working-directory: portfolio
         env:
           PUBLIC_PORTFOLIO_FIXTURES: 'false'
@@ -44,8 +44,11 @@ jobs:
           set -euo pipefail
           npm ci
           node --test tests/*.test.mjs
-          npm run build
-          for page in index writing/index projects/index about/index; do
+          mkdir "$RUNNER_TEMP/public-source"
+          cp -R ../editorial "$RUNNER_TEMP/public-source/editorial"
+          PORTFOLIO_VAULT_SOURCE="$RUNNER_TEMP/public-source" npm run build
+          grep -q 'pull/11' dist/projects/engineering-portfolio/index.html
+          for page in index writing/index projects/index projects/engineering-portfolio/index about/index; do
             grep -q 'noindex, nofollow' "dist/$page.html"
           done
           if grep -Erq 'Design preview|Example: migration lab|legacy-modernization|technical-decision' dist; then exit 1; fi
@@ -113,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           routes=(/ /vault/ /vault/sitemap.xml)
-          if [[ "$RESTORE" != true ]]; then routes+=(/about/ /writing/ /projects/ /rss.xml /sitemap.xml); fi
+          if [[ "$RESTORE" != true ]]; then routes+=(/projects/engineering-portfolio/ /about/ /writing/ /projects/ /rss.xml /sitemap.xml); fi
           for route in "${routes[@]}"; do
             curl -fsS --retry 5 --retry-all-errors --max-time 30 "https://jandersoncampelo.github.io$route" >/dev/null
           done
